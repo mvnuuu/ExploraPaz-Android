@@ -7,25 +7,39 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import cl.duoc.mpazpro.data.validation.UnitValidator
 import cl.duoc.mpazpro.model.*
+import cl.duoc.mpazpro.repository.BackendRepository
 import cl.duoc.mpazpro.repository.MPAZRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Toda validación y toda operación con datos se gestiona fuera de los composables. */
-class MPAZViewModel(private val repository: MPAZRepository) : ViewModel() {
-    // Guía 11: MutableStateFlow compartido entre pantallas y collectAsState en Compose.
+/**
+ * ViewModel principal de MPAZ PRO.
+ * Coordina persistencia local (DataStore), microservicio Spring Boot (Retrofit)
+ * y reglas de validación delegadas a UnitValidator.
+ */
+class MPAZViewModel(
+    private val repository: MPAZRepository,
+    private val backend: BackendRepository = BackendRepository()
+) : ViewModel() {
+
     private val _state = MutableStateFlow(AppState())
     val state = _state.asStateFlow()
-    init { viewModelScope.launch { repository.state.collect { _state.value = it } } }
+
+    init {
+        viewModelScope.launch { repository.state.collect { _state.value = it } }
+    }
 
     private var attemptedSave by mutableStateOf(false)
     private var attemptedNote by mutableStateOf(false)
+
+    var backendStatus by mutableStateOf("Modo local (pendiente sincronización)")
+        private set
 
     var noteDraft by mutableStateOf("")
         private set
@@ -53,59 +67,72 @@ class MPAZViewModel(private val repository: MPAZRepository) : ViewModel() {
     var quizError by mutableStateOf("")
         private set
 
+    fun syncWithBackend() {
+        backendStatus = "Sincronizando con microservicio..."
+        viewModelScope.launch {
+            val unitsResult = backend.fetchUnits()
+            if (unitsResult.isSuccess) {
+                val remoteUnits = unitsResult.getOrDefault(emptyList())
+                if (remoteUnits.isNotEmpty()) {
+                    repository.applyBackendUnits(remoteUnits)
+                }
+                backend.fetchAssignments().getOrNull()?.forEach { a ->
+                    if (a.assigned) repository.assign(a.unitId, a.maxAttempts, a.startDate, a.endDate)
+                }
+                backend.fetchNotes().getOrNull()?.forEach { (id, note) ->
+                    if (note.isNotBlank()) repository.saveTeacherNote(id, note)
+                }
+                backendStatus = "Conectado al microservicio (${remoteUnits.size} unidades)"
+            } else {
+                backendStatus = "Servidor no disponible · operando en modo local"
+            }
+        }
+    }
+
     fun beginNew() { form = UnitForm(); errors = UnitErrors(); mediaError = ""; attemptedSave = false }
     fun beginEdit(unit: DidacticUnit) {
         form = UnitForm.from(unit); errors = UnitErrors(); mediaError = ""; attemptedSave = false
     }
+
     fun updateForm(newValue: UnitForm) {
         form = newValue
-        // Tras el primer intento de guardado, cada cambio revalida todos los campos.
-        // No se borran errores que todavía siguen presentes.
         if (attemptedSave) validateUnit()
     }
+
     fun updateLimit(text: String) { assignmentLimit = text; assignmentError = "" }
     fun updateDates(from: String, to: String) { startDate = from; endDate = to; dateError = "" }
     fun updateStartDate(text: String) { startDate = text; dateError = "" }
     fun updateEndDate(text: String) { endDate = text; dateError = "" }
 
-    private fun dateIsValid(text: String): Boolean {
-        if (!text.matches(Regex("""\d{4}-\d{2}-\d{2}"""))) return false
-        return try {
-            val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
-            formatter.isLenient = false
-            formatter.parse(text) != null
-        } catch (_: Exception) { false }
-    }
-
     fun validateUnit(): Boolean {
         attemptedSave = true
-        val f = form
-        val alternatives = listOf(f.choice1, f.choice2, f.choice3, f.choice4).map { it.trim() }
-        errors = UnitErrors(
-            title = if (f.title.trim().length < 4) "Escribe un título de 4 caracteres o más" else "",
-            code = if (f.objectiveCode.isBlank()) "Ingresa el código del OA" else "",
-            objective = if (f.objective.isBlank()) "Describe el objetivo de aprendizaje" else "",
-            explanation = if (f.explanation.isBlank()) "Agrega una explicación" else "",
-            example = if (f.example.isBlank()) "Agrega un ejemplo guiado" else "",
-            question = if (f.question.isBlank()) "Ingresa una pregunta" else "",
-            choices = when {
-                alternatives.any { it.isBlank() } -> "Completa las cuatro alternativas"
-                alternatives.distinct().size != 4 -> "Las alternativas deben ser diferentes"
-                else -> ""
-            }
-        )
+        errors = UnitValidator.validateUnit(form)
         return errors.isValid
     }
 
     fun saveUnit(onSuccess: () -> Unit) {
         if (!validateUnit()) return
-        val newId = if (form.id != 0) form.id else (state.value.units.maxOfOrNull { it.id } ?: 0) + 1
+        val isNew = form.id == 0
+        val newId = if (!isNew) form.id else (state.value.units.maxOfOrNull { it.id } ?: 0) + 1
         // Modificar una unidad publicada vuelve a borrador, obligando nueva autorización.
         val unit = form.copy(id = newId).toUnit(UnitStatus.BORRADOR)
         viewModelScope.launch {
             repository.saveUnit(unit)
+            backend.saveUnit(unit, isNew)
+                .onSuccess { backendStatus = "Unidad sincronizada con microservicio" }
+                .onFailure { backendStatus = "Guardado local (servidor no disponible)" }
             lastSavedTitle = unit.title
             onSuccess()
+        }
+    }
+
+    fun deleteUnit(unit: DidacticUnit) {
+        if (unit.id in DemoContent.units.map { it.id }) return
+        viewModelScope.launch {
+            repository.deleteUnit(unit.id)
+            backend.deleteUnit(unit.id)
+                .onSuccess { backendStatus = "Unidad eliminada en microservicio" }
+                .onFailure { backendStatus = "Eliminada localmente (servidor no disponible)" }
         }
     }
 
@@ -116,34 +143,49 @@ class MPAZViewModel(private val repository: MPAZRepository) : ViewModel() {
         noteError = ""
         attemptedNote = false
     }
+
     fun updateNote(text: String) {
         noteDraft = text
-        if (attemptedNote) noteError = validateNote(text)
+        if (attemptedNote) noteError = UnitValidator.validateNote(text)
     }
-    private fun validateNote(text: String): String =
-        if (text.trim().length < 10) "La observación debe tener 10 caracteres o más" else ""
 
     fun saveNote(id: Int, onSuccess: () -> Unit) {
         attemptedNote = true
-        noteError = validateNote(noteDraft)
+        noteError = UnitValidator.validateNote(noteDraft)
         if (noteError.isNotBlank()) return
-        viewModelScope.launch { repository.saveTeacherNote(id, noteDraft.trim()); onSuccess() }
+        val trimmed = noteDraft.trim()
+        viewModelScope.launch {
+            repository.saveTeacherNote(id, trimmed)
+            backend.saveNote(id, trimmed)
+            onSuccess()
+        }
     }
 
     fun authorize(unit: DidacticUnit) {
         if (unit.status != UnitStatus.BORRADOR) return
-        viewModelScope.launch { repository.changeStatus(unit.id, UnitStatus.AUTORIZADO) }
+        updateStatus(unit.id, UnitStatus.AUTORIZADO)
     }
+
     fun publish(unit: DidacticUnit) {
         if (unit.status != UnitStatus.AUTORIZADO) return
-        viewModelScope.launch { repository.changeStatus(unit.id, UnitStatus.PUBLICADO) }
+        updateStatus(unit.id, UnitStatus.PUBLICADO)
     }
+
     fun authorizeDisabled(unit: DidacticUnit) {
         if (unit.status != UnitStatus.DESHABILITADO) return
-        viewModelScope.launch { repository.changeStatus(unit.id, UnitStatus.BORRADOR) }
+        updateStatus(unit.id, UnitStatus.BORRADOR)
     }
+
     fun disable(unit: DidacticUnit) {
-        viewModelScope.launch { repository.changeStatus(unit.id, UnitStatus.DESHABILITADO) }
+        updateStatus(unit.id, UnitStatus.DESHABILITADO)
+    }
+
+    private fun updateStatus(id: Int, status: UnitStatus) {
+        viewModelScope.launch {
+            repository.changeStatus(id, status)
+            backend.changeStatus(id, status)
+                .onSuccess { backendStatus = "Estado actualizado en microservicio" }
+        }
     }
 
     fun assign(unit: DidacticUnit, onSuccess: () -> Unit) {
@@ -153,14 +195,14 @@ class MPAZViewModel(private val repository: MPAZRepository) : ViewModel() {
             count == null || count !in 1..5 -> "Los intentos deben estar entre 1 y 5"
             else -> ""
         }
-        dateError = when {
-            startDate.isBlank() && endDate.isBlank() -> ""
-            !dateIsValid(startDate) || !dateIsValid(endDate) -> "Completa ambas fechas válidas AAAA-MM-DD"
-            startDate > endDate -> "La fecha inicial debe ser anterior a la final"
-            else -> ""
-        }
+        dateError = UnitValidator.validateDateRange(startDate, endDate)
         if (assignmentError.isNotEmpty() || dateError.isNotEmpty() || count == null) return
-        viewModelScope.launch { repository.assign(unit.id, count, startDate, endDate); onSuccess() }
+        viewModelScope.launch {
+            repository.assign(unit.id, count, startDate, endDate)
+            backend.saveAssignment(Assignment(unit.id, count, true, startDate, endDate))
+                .onSuccess { backendStatus = "Asignación sincronizada con microservicio" }
+            onSuccess()
+        }
     }
 
     fun canStudentOpen(id: Int): Boolean {
@@ -174,7 +216,10 @@ class MPAZViewModel(private val repository: MPAZRepository) : ViewModel() {
 
     fun markRead(id: Int) {
         if (!canStudentOpen(id)) return
-        viewModelScope.launch { repository.markRead(id) }
+        viewModelScope.launch {
+            repository.markRead(id)
+            backend.markRead(id)
+        }
     }
 
     fun canAttempt(id: Int): Boolean {
@@ -193,8 +238,10 @@ class MPAZViewModel(private val repository: MPAZRepository) : ViewModel() {
         }
         if (quizError.isNotEmpty()) return
         val unit = state.value.units.firstOrNull { it.id == id } ?: return
+        val isCorrect = choice == unit.correctChoice
         viewModelScope.launch {
-            if (repository.recordAttempt(id, choice, choice == unit.correctChoice)) {
+            if (repository.recordAttempt(id, choice, isCorrect)) {
+                backend.recordAttempt(id, choice, isCorrect)
                 onSaved()
             } else {
                 quizError = "Ya no tienes intentos disponibles"

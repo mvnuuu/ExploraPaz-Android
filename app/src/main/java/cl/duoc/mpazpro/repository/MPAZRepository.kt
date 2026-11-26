@@ -141,6 +141,18 @@ class MPAZRepository(private val context: Context) {
         return saved
     }
 
+    suspend fun deleteUnit(id: Int) {
+        if (id in DemoContent.units.map { it.id }) return
+        store.edit { p ->
+            val known = p[idsKey]?.split(",")?.mapNotNull { it.toIntOrNull() }.orEmpty()
+            p[idsKey] = known.filterNot { it == id }.joinToString(",")
+        }
+    }
+
+    suspend fun applyBackendUnits(units: List<DidacticUnit>) {
+        units.forEach { saveUnit(it) }
+    }
+
     // Copia a almacenamiento privado: URI de galería/cámara no queda ligada a un permiso temporal.
     suspend fun importImage(uri: Uri): String = withContext(Dispatchers.IO) {
         val destinationDir = File(context.filesDir, "material_visual").apply { mkdirs() }

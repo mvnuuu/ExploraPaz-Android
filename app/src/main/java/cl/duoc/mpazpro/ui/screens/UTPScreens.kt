@@ -19,6 +19,10 @@ import java.io.File
 fun UTPScreen(state: AppState, vm: MPAZViewModel, onEdit: (Int) -> Unit, onNew: () -> Unit) {
     Page {
         Heading("Administración UTP", "Autoriza los contenidos antes de que el docente pueda asignarlos.")
+        Text("Estado servidor: ${vm.backendStatus}", style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = { vm.syncWithBackend() }, Modifier.fillMaxWidth()) {
+            Text("Sincronizar con microservicio Spring Boot")
+        }
         Button(onClick = { vm.beginNew(); onNew() }, Modifier.fillMaxWidth()) { Text("Crear unidad didáctica") }
         AnimatedSuccess(vm.lastSavedTitle.isNotBlank(), "Unidad guardada: ${vm.lastSavedTitle}")
         state.units.forEach { unit ->
@@ -38,6 +42,11 @@ fun UTPScreen(state: AppState, vm: MPAZViewModel, onEdit: (Int) -> Unit, onNew: 
                     }
                     UnitStatus.DESHABILITADO -> OutlinedButton(onClick = { vm.authorizeDisabled(unit) }, Modifier.fillMaxWidth()) {
                         Text("Regresar a borrador")
+                    }
+                }
+                if (unit.id !in DemoContent.units.map { it.id }) {
+                    TextButton(onClick = { vm.deleteUnit(unit) }, Modifier.fillMaxWidth()) {
+                        Text("Eliminar unidad", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
