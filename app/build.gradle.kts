@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    // JaCoCo (incluido en Gradle) para medir la cobertura de las pruebas unitarias (IE 3.2.1).
+    jacoco
 }
 
 val keystorePropsFile = rootProject.file("keystore.properties")
@@ -94,4 +96,30 @@ dependencies {
 // Obligatorio para ejecutar Kotest y JUnit 5 (Guía 15).
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+}
+
+// Reporte de cobertura de la LÓGICA de la app: ./gradlew :app:jacocoLogicReport
+// Se miden ViewModels, repositorios remotos, DTO, validaciones y modelos.
+// Se excluyen pantallas Compose (UI), MainActivity, RetrofitInstance (solo configuración)
+// y MPAZRepository (depende de Context/DataStore de Android; se prueba manualmente en el emulador).
+tasks.register<JacocoReport>("jacocoLogicReport") {
+    dependsOn("testDebugUnitTest")
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
+    }
+    classDirectories.setFrom(
+        fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+            include(
+                "cl/duoc/mpazpro/viewmodel/**",
+                "cl/duoc/mpazpro/repository/BackendRepository*",
+                "cl/duoc/mpazpro/repository/ExternalContentRepository*",
+                "cl/duoc/mpazpro/data/model/**",
+                "cl/duoc/mpazpro/data/validation/**",
+                "cl/duoc/mpazpro/model/**"
+            )
+        }
+    )
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(layout.buildDirectory.file("jacoco/testDebugUnitTest.exec"))
 }
