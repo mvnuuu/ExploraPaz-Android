@@ -149,8 +149,28 @@ class MPAZRepository(private val context: Context) {
         }
     }
 
+    /** Reemplaza las unidades locales por las del servidor (también quita las eliminadas allá). */
     suspend fun applyBackendUnits(units: List<DidacticUnit>) {
         units.forEach { saveUnit(it) }
+        val remoteIds = units.map { it.id }
+        store.edit { p ->
+            val known = p[idsKey]?.split(",")?.mapNotNull { it.toIntOrNull() }.orEmpty()
+            p[idsKey] = known.filter { it in remoteIds }.joinToString(",")
+        }
+    }
+
+    /** Guarda localmente el progreso informado por el servidor (lectura, intentos e historial). */
+    suspend fun applyBackendProgress(progress: List<Progress>) {
+        store.edit { p ->
+            progress.forEach { pr ->
+                p[b(pr.unitId, "read")] = pr.read
+                p[i(pr.unitId, "attempts")] = pr.attempts
+                p[i(pr.unitId, "correct_count")] = pr.correctCount
+                p[i(pr.unitId, "last_choice")] = pr.lastChoice
+                p[l(pr.unitId, "last_epoch")] = pr.lastEpoch
+                p[s(pr.unitId, "history")] = pr.history.joinToString(";") { "${it.timestamp}:${it.choice}" }
+            }
+        }
     }
 
     // Copia a almacenamiento privado: URI de galería/cámara no queda ligada a un permiso temporal.

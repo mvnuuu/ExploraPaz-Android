@@ -38,7 +38,7 @@ class MPAZViewModel(
     private var attemptedSave by mutableStateOf(false)
     private var attemptedNote by mutableStateOf(false)
 
-    var backendStatus by mutableStateOf("Modo local (pendiente sincronización)")
+    var backendStatus by mutableStateOf("Conectando con microservicio...")
         private set
 
     var noteDraft by mutableStateOf("")
@@ -67,18 +67,26 @@ class MPAZViewModel(
     var quizError by mutableStateOf("")
         private set
 
+    // Va después de declarar las variables de estado: Kotlin inicializa en orden.
+    // Al abrir la app se descargan los datos del microservicio (fuente de verdad).
+    init {
+        syncWithBackend()
+    }
+
     fun syncWithBackend() {
         backendStatus = "Sincronizando con microservicio..."
         viewModelScope.launch {
             val unitsResult = backend.fetchUnits()
             if (unitsResult.isSuccess) {
                 val remoteUnits = unitsResult.getOrDefault(emptyList())
+                // GET de cada recurso: lo que responde el servidor reemplaza la copia local.
                 if (remoteUnits.isNotEmpty()) {
                     repository.applyBackendUnits(remoteUnits)
                 }
                 backend.fetchAssignments().getOrNull()?.forEach { a ->
                     if (a.assigned) repository.assign(a.unitId, a.maxAttempts, a.startDate, a.endDate)
                 }
+                backend.fetchProgress().getOrNull()?.let { repository.applyBackendProgress(it) }
                 backend.fetchNotes().getOrNull()?.forEach { (id, note) ->
                     if (note.isNotBlank()) repository.saveTeacherNote(id, note)
                 }
@@ -113,14 +121,21 @@ class MPAZViewModel(
     fun saveUnit(onSuccess: () -> Unit) {
         if (!validateUnit()) return
         val isNew = form.id == 0
-        val newId = if (!isNew) form.id else (state.value.units.maxOfOrNull { it.id } ?: 0) + 1
         // Modificar una unidad publicada vuelve a borrador, obligando nueva autorización.
-        val unit = form.copy(id = newId).toUnit(UnitStatus.BORRADOR)
+        // Si es nueva se envía id 0 y el servidor asigna el id definitivo (POST).
+        val unit = form.toUnit(UnitStatus.BORRADOR)
         viewModelScope.launch {
-            repository.saveUnit(unit)
             backend.saveUnit(unit, isNew)
-                .onSuccess { backendStatus = "Unidad sincronizada con microservicio" }
-                .onFailure { backendStatus = "Guardado local (servidor no disponible)" }
+                .onSuccess { saved ->
+                    repository.saveUnit(saved) // se guarda con el id que devolvió el servidor
+                    backendStatus = "Unidad guardada en microservicio"
+                    syncWithBackend()
+                }
+                .onFailure {
+                    val newId = if (!isNew) unit.id else (state.value.units.maxOfOrNull { it.id } ?: 0) + 1
+                    repository.saveUnit(unit.copy(id = newId))
+                    backendStatus = "Servidor no disponible: unidad guardada solo en este dispositivo"
+                }
             lastSavedTitle = unit.title
             onSuccess()
         }
@@ -131,8 +146,8 @@ class MPAZViewModel(
         viewModelScope.launch {
             repository.deleteUnit(unit.id)
             backend.deleteUnit(unit.id)
-                .onSuccess { backendStatus = "Unidad eliminada en microservicio" }
-                .onFailure { backendStatus = "Eliminada localmente (servidor no disponible)" }
+                .onSuccess { backendStatus = "Unidad eliminada en microservicio"; syncWithBackend() }
+                .onFailure { backendStatus = "Servidor no disponible: eliminada solo en este dispositivo" }
         }
     }
 
@@ -157,6 +172,8 @@ class MPAZViewModel(
         viewModelScope.launch {
             repository.saveTeacherNote(id, trimmed)
             backend.saveNote(id, trimmed)
+                .onSuccess { backendStatus = "Observación guardada en microservicio"; syncWithBackend() }
+                .onFailure { backendStatus = "Servidor no disponible: observación guardada solo en este dispositivo" }
             onSuccess()
         }
     }
@@ -184,7 +201,8 @@ class MPAZViewModel(
         viewModelScope.launch {
             repository.changeStatus(id, status)
             backend.changeStatus(id, status)
-                .onSuccess { backendStatus = "Estado actualizado en microservicio" }
+                .onSuccess { backendStatus = "Estado actualizado en microservicio"; syncWithBackend() }
+                .onFailure { backendStatus = "Servidor no disponible: estado cambiado solo en este dispositivo" }
         }
     }
 
@@ -200,7 +218,8 @@ class MPAZViewModel(
         viewModelScope.launch {
             repository.assign(unit.id, count, startDate, endDate)
             backend.saveAssignment(Assignment(unit.id, count, true, startDate, endDate))
-                .onSuccess { backendStatus = "Asignación sincronizada con microservicio" }
+                .onSuccess { backendStatus = "Asignación guardada en microservicio"; syncWithBackend() }
+                .onFailure { backendStatus = "Servidor no disponible: asignación guardada solo en este dispositivo" }
             onSuccess()
         }
     }
@@ -219,6 +238,7 @@ class MPAZViewModel(
         viewModelScope.launch {
             repository.markRead(id)
             backend.markRead(id)
+                .onFailure { backendStatus = "Servidor no disponible: lectura guardada solo en este dispositivo" }
         }
     }
 
@@ -241,7 +261,10 @@ class MPAZViewModel(
         val isCorrect = choice == unit.correctChoice
         viewModelScope.launch {
             if (repository.recordAttempt(id, choice, isCorrect)) {
+                // El servidor vuelve a validar el límite de intentos y calcula si es correcta.
                 backend.recordAttempt(id, choice, isCorrect)
+                    .onSuccess { backendStatus = "Respuesta registrada en microservicio" }
+                    .onFailure { backendStatus = "Respuesta guardada solo en este dispositivo" }
                 onSaved()
             } else {
                 quizError = "Ya no tienes intentos disponibles"
