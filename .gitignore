@@ -7,3 +7,7 @@ local.properties
 .DS_Store
 captures/
 .externalNativeBuild/
+
+# Backend Spring Boot: base H2 local y compilados
+backend/data/
+backend/target/
