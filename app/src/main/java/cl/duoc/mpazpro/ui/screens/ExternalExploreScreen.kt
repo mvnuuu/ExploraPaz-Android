@@ -1,33 +1,56 @@
 package cl.duoc.mpazpro.ui.screens
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import cl.duoc.mpazpro.ui.components.Heading
 import cl.duoc.mpazpro.ui.components.Page
 import cl.duoc.mpazpro.viewmodel.ExternalContentViewModel
 
 /**
- * Pantalla visual para el consumo de la API externa (IE 3.1.4).
- * TODO(Integrante B): Conectar esta pantalla en AppNavigation.kt y HomeScreen.kt/StudentScreen.kt,
- * mejorar diseño Material 3 y agregar pruebas de UI en src/androidTest/.
+ * Pantalla de apoyo con contenido de la API externa de Wikipedia (IE 3.1.4).
+ * El contenido viene realmente de la red; no se mezcla con las unidades de UTP.
  */
 @Composable
 fun ExternalExploreScreen(vm: ExternalContentViewModel) {
-    val article by vm.article.collectAsState()
+    val ui by vm.ui.collectAsState()
+    var topic by remember { mutableStateOf("") }
     Page {
-        Heading("Cápsula educativa externa", "Contenido de apoyo vía API REST externa")
-        Button(onClick = { vm.loadTopic("Fotosíntesis") }, modifier = Modifier.fillMaxWidth()) {
-            Text("Consultar tema de ejemplo")
+        Heading("Explorar más", "Contenido de apoyo desde Wikipedia (API externa)")
+        Text("Elige un tema:", style = MaterialTheme.typography.titleMedium)
+        vm.suggestedTopics.forEach { suggested ->
+            OutlinedButton(onClick = { topic = suggested; vm.loadTopic(suggested) }, Modifier.fillMaxWidth()) {
+                Text(suggested)
+            }
         }
-        article?.let {
-            Text(it.title)
-            Text(it.description)
-            Text(it.extract)
+        OutlinedTextField(value = topic, onValueChange = { topic = it },
+            label = { Text("O escribe otro tema") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Button(onClick = { vm.loadTopic(topic) }, enabled = !ui.loading, modifier = Modifier.fillMaxWidth()) {
+            Text("Buscar")
         }
+        when {
+            ui.loading -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(); Text("Consultando Wikipedia...")
+            }
+            ui.error.isNotBlank() -> {
+                Text(ui.error, color = MaterialTheme.colorScheme.error)
+                if (ui.lastTopic.isNotBlank()) {
+                    OutlinedButton(onClick = vm::retry, Modifier.fillMaxWidth()) { Text("Reintentar") }
+                }
+            }
+            ui.article != null -> Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val article = ui.article!!
+                    Text(article.title, style = MaterialTheme.typography.titleLarge)
+                    article.description?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
+                    Text(article.extract, style = MaterialTheme.typography.bodyLarge)
+                    Text("Fuente: es.wikipedia.org (licencia CC BY-SA)", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Text("Este contenido es externo y no modifica las unidades ni el progreso del estudiante.",
+            style = MaterialTheme.typography.bodySmall)
     }
 }

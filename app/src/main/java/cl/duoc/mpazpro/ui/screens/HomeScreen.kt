@@ -34,7 +34,7 @@ fun HomeScreen(onUTP: () -> Unit, onTeacher: () -> Unit, onStudent: () -> Unit) 
                 Text("Lee, practica y responde preguntas asignadas.")
             }
         }
-        Text("Sin internet ni datos de alumnos reales. La selección de perfil no equivale a autenticación segura.",
+        Text("Datos 100% ficticios, guardados en el microservicio Spring Boot del proyecto. La selección de perfil no equivale a autenticación segura.",
             style = MaterialTheme.typography.bodySmall)
     }
 }

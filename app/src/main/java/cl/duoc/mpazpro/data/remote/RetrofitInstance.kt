@@ -20,6 +20,15 @@ object RetrofitInstance {
             .create(BackendApiService::class.java)
     }
 
-    // TODO(Integrante B): Configurar aquí el cliente Retrofit para la API externa (ej. Wikipedia REST o JSONPlaceholder)
-    // sin mezclar su baseUrl ni modelos con el microservicio propio.
+    // API pública externa (sin clave): resúmenes de Wikipedia en español.
+    private const val EXTERNAL_BASE_URL = "https://es.wikipedia.org/api/rest_v1/"
+
+    // Cliente separado: no comparte baseUrl ni modelos con el microservicio propio.
+    val externalApi: ExternalApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl(EXTERNAL_BASE_URL)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(ExternalApiService::class.java)
+    }
 }

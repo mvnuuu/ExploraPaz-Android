@@ -1,20 +1,20 @@
 package cl.duoc.mpazpro.repository
 
 import cl.duoc.mpazpro.data.model.ExternalArticleDto
+import cl.duoc.mpazpro.data.remote.ExternalApiService
+import cl.duoc.mpazpro.data.remote.RetrofitInstance
 
 /**
- * Repositorio independiente para el consumo de API externa (IE 3.1.4).
- * TODO(Integrante B): Inyectar ExternalApiService y consumir los datos vía Retrofit.
+ * Repositorio independiente para la API externa de Wikipedia (IE 3.1.4).
+ * Devuelve Result<T>: si no hay internet la app no se cae, solo informa el error.
  */
-class ExternalContentRepository {
-    suspend fun fetchEducationalTopic(topic: String): Result<ExternalArticleDto> {
-        // TODO(Integrante B): Reemplazar por llamada real a RetrofitInstance.externalApi.getEducationalSummary(topic)
-        return Result.success(
-            ExternalArticleDto(
-                title = topic,
-                description = "Pendiente de conexión a API externa (Integrante B)",
-                extract = "Aquí se mostrará el contenido educativo obtenido desde la API REST externa."
-            )
-        )
+class ExternalContentRepository(
+    private val api: ExternalApiService = RetrofitInstance.externalApi
+) {
+    suspend fun fetchEducationalTopic(topic: String): Result<ExternalArticleDto> = runCatching {
+        // Wikipedia usa guiones bajos en lugar de espacios en el título de la página.
+        val article = api.getEducationalSummary(topic.trim().replace(" ", "_"))
+        if (article.extract.isBlank()) throw IllegalStateException("La API no devolvió contenido")
+        article
     }
 }

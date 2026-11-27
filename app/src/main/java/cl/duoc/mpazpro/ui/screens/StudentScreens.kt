@@ -12,7 +12,7 @@ import cl.duoc.mpazpro.ui.components.*
 import cl.duoc.mpazpro.viewmodel.MPAZViewModel
 
 @Composable
-fun StudentScreen(state: AppState, onLesson: (Int) -> Unit) {
+fun StudentScreen(state: AppState, onExplore: () -> Unit = {}, onLesson: (Int) -> Unit) {
     val units = state.units.filter { it.status == UnitStatus.PUBLICADO && state.assignment(it.id) != null }
     Page {
         Heading("¡Hola, estudiante!", "EST-001 · Aprende a tu ritmo")
@@ -25,6 +25,7 @@ fun StudentScreen(state: AppState, onLesson: (Int) -> Unit) {
                 Button(onClick = { onLesson(unit.id) }, Modifier.fillMaxWidth()) { Text("Aprender y practicar") }
             }
         }
+        OutlinedButton(onClick = onExplore, Modifier.fillMaxWidth()) { Text("Explorar más temas (Wikipedia)") }
         Text("Pide ayuda a tu profesor cuando la necesites.")
     }
 }
