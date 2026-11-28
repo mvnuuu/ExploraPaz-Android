@@ -1,7 +1,12 @@
 package cl.duoc.mpazpro.backend.controller;
 
+import cl.duoc.mpazpro.backend.model.AssignmentEntity;
+import cl.duoc.mpazpro.backend.model.DidacticUnitEntity;
 import cl.duoc.mpazpro.backend.model.ProgressEntity;
+import cl.duoc.mpazpro.backend.repository.AssignmentRepository;
+import cl.duoc.mpazpro.backend.repository.DidacticUnitRepository;
 import cl.duoc.mpazpro.backend.repository.ProgressRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,9 +18,15 @@ import java.util.Map;
 public class ProgressController {
 
     private final ProgressRepository repository;
+    private final DidacticUnitRepository unitRepository;
+    private final AssignmentRepository assignmentRepository;
 
-    public ProgressController(ProgressRepository repository) {
+    public ProgressController(ProgressRepository repository,
+                              DidacticUnitRepository unitRepository,
+                              AssignmentRepository assignmentRepository) {
         this.repository = repository;
+        this.unitRepository = unitRepository;
+        this.assignmentRepository = assignmentRepository;
     }
 
     @GetMapping
@@ -31,15 +42,30 @@ public class ProgressController {
         return ResponseEntity.ok(repository.save(progress));
     }
 
+    /**
+     * Registra un intento del estudiante.
+     * El servidor NO confía en el cliente: calcula si la alternativa es correcta
+     * con la unidad guardada y rechaza el intento si supera el máximo asignado.
+     */
     @PostMapping("/{unitId}/attempt")
     public ResponseEntity<ProgressEntity> recordAttempt(@PathVariable Integer unitId, @RequestBody Map<String, Object> body) {
-        int choice = ((Number) body.getOrDefault("choice", -1)).intValue();
-        boolean correct = Boolean.TRUE.equals(body.get("correct"));
+        Object rawChoice = body.get("choice");
+        int choice = rawChoice instanceof Number ? ((Number) rawChoice).intValue() : -1;
         if (choice < 0 || choice > 3) {
             return ResponseEntity.badRequest().build();
         }
+        DidacticUnitEntity unit = unitRepository.findById(unitId).orElse(null);
+        AssignmentEntity assignment = assignmentRepository.findById(unitId).orElse(null);
+        if (unit == null || assignment == null || !assignment.isAssigned()) {
+            return ResponseEntity.notFound().build();
+        }
         ProgressEntity progress = repository.findById(unitId)
                 .orElse(new ProgressEntity(unitId, true, 0, 0, -1, 0L, ""));
+        if (progress.getAttempts() >= assignment.getMaxAttempts()) {
+            // 409 Conflict: el estudiante ya usó todos sus intentos.
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+        boolean correct = choice == unit.getCorrectChoice();
         long now = System.currentTimeMillis();
         progress.setAttempts(progress.getAttempts() + 1);
         if (correct) {

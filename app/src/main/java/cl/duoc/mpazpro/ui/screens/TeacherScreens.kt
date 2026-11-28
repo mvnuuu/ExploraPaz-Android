@@ -17,7 +17,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun TeacherScreen(state: AppState, vm: MPAZViewModel, onReports: () -> Unit) {
+fun TeacherScreen(state: AppState, vm: MPAZViewModel, onReports: () -> Unit, onExplore: () -> Unit = {}) {
     var chosenId by remember { mutableIntStateOf(0) }
     var savedId by remember { mutableIntStateOf(0) }
     var noteUnitId by remember { mutableIntStateOf(0) }
@@ -26,6 +26,7 @@ fun TeacherScreen(state: AppState, vm: MPAZViewModel, onReports: () -> Unit) {
     Page {
         Heading("Panel docente", "Curso de prueba: 2.º básico A · Estudiante EST-001")
         Button(onClick = onReports, Modifier.fillMaxWidth()) { Text("Ver informes pedagógicos") }
+        OutlinedButton(onClick = onExplore, Modifier.fillMaxWidth()) { Text("Material de apoyo externo (Wikipedia)") }
         Text("Unidades publicadas y disponibles", style = MaterialTheme.typography.titleLarge)
         if (available.isEmpty()) {
             Text("Aún no hay unidades publicadas por UTP.")
@@ -58,7 +59,7 @@ fun TeacherScreen(state: AppState, vm: MPAZViewModel, onReports: () -> Unit) {
                     Button(onClick = { vm.assign(unit) { savedId = unit.id; chosenId = 0 } },
                         Modifier.fillMaxWidth()) { Text("Asignar a EST-001") }
                 }
-                AnimatedSuccess(savedId == unit.id, "Asignación guardada localmente")
+                AnimatedSuccess(savedId == unit.id, "Asignación guardada")
                 OutlinedButton(onClick = {
                     noteUnitId = unit.id
                     noteSavedId = 0
@@ -76,7 +77,7 @@ fun TeacherScreen(state: AppState, vm: MPAZViewModel, onReports: () -> Unit) {
                 AnimatedSuccess(noteSavedId == unit.id, "Observación guardada")
             }
         }
-        Text("Los cambios se guardan en este dispositivo. El prototipo no sincroniza varios teléfonos.",
+        Text("Estado servidor: ${vm.backendStatus}",
             style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -91,7 +92,7 @@ fun ReportScreen(state: AppState) {
         units.forEach { unit ->
             val p = state.progress(unit.id)
             val assignment = state.assignment(unit.id)!!
-            val date = if (p.lastEpoch > 0L) SimpleDateFormat("dd-MM-yyyy HH:mm", Locale("es", "CL"))
+            val date = if (p.lastEpoch > 0L) SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.forLanguageTag("es-CL"))
                 .format(Date(p.lastEpoch)) else "Sin respuestas"
             val percentage = if (p.attempts == 0) 0 else p.correctCount * 100 / p.attempts
             Card(Modifier.fillMaxWidth()) {
@@ -108,7 +109,7 @@ fun ReportScreen(state: AppState) {
                     p.history.forEachIndexed { index, attempt ->
                         val choice = unit.choices.getOrNull(attempt.choice) ?: "No disponible"
                         val correct = attempt.choice == unit.correctChoice
-                        val whenAnswered = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale("es", "CL"))
+                        val whenAnswered = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.forLanguageTag("es-CL"))
                             .format(Date(attempt.timestamp))
                         Text("Intento ${index + 1}: $choice · ${if (correct) "Correcta" else "Incorrecta"} · $whenAnswered")
                     }

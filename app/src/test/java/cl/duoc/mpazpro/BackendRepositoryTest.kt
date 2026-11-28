@@ -3,6 +3,8 @@ package cl.duoc.mpazpro
 import cl.duoc.mpazpro.data.model.*
 import cl.duoc.mpazpro.data.remote.BackendApiService
 import cl.duoc.mpazpro.model.Assignment
+import cl.duoc.mpazpro.model.AttemptRecord
+import cl.duoc.mpazpro.model.Progress
 import cl.duoc.mpazpro.model.DemoContent
 import cl.duoc.mpazpro.model.UnitStatus
 import cl.duoc.mpazpro.repository.BackendRepository
@@ -72,6 +74,23 @@ class BackendRepositoryTest : StringSpec({
         runTest {
             val result = repo.fetchUnits()
             result.isFailure.shouldBeTrue()
+        }
+    }
+    "fetchAssignments, fetchProgress, fetchNotes, markRead y recordAttempt mapean las respuestas" {
+        val mockApi = mockk<BackendApiService>()
+        coEvery { mockApi.getAssignments() } returns listOf(AssignmentDto(1, 3, true, "2026-12-01", "2026-12-20"))
+        coEvery { mockApi.getProgress() } returns listOf(ProgressDto(1, true, 1, 1, 1, 50L, "50:1"))
+        coEvery { mockApi.getNotes() } returns listOf(TeacherNoteDto(1, "Buen avance"))
+        coEvery { mockApi.markRead(1) } returns ProgressDto(1, true, 0, 0, -1, 0L, "")
+        coEvery { mockApi.recordAttempt(1, AttemptRequest(1, true)) } returns ProgressDto(1, true, 1, 1, 1, 50L, "50:1")
+
+        val repo = BackendRepository(mockApi)
+        runTest {
+            repo.fetchAssignments().getOrThrow() shouldBe listOf(Assignment(1, 3, true, "2026-12-01", "2026-12-20"))
+            repo.fetchProgress().getOrThrow() shouldBe listOf(Progress(1, true, 1, 1, 1, 50L, listOf(AttemptRecord(50L, 1))))
+            repo.fetchNotes().getOrThrow() shouldBe mapOf(1 to "Buen avance")
+            repo.markRead(1).getOrThrow().read.shouldBeTrue()
+            repo.recordAttempt(1, 1, true).getOrThrow().attempts shouldBe 1
         }
     }
 })

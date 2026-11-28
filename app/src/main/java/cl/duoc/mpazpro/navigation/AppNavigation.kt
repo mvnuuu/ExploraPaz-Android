@@ -11,7 +11,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cl.duoc.mpazpro.ui.components.Page
 import cl.duoc.mpazpro.ui.screens.*
+import cl.duoc.mpazpro.viewmodel.ExternalContentViewModel
 import cl.duoc.mpazpro.viewmodel.MPAZViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 /** Rutas con NavHost/NavController, siguiendo Guías 10 y 11. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,15 +61,23 @@ fun AppNavigation(vm: MPAZViewModel) {
                     else Restricted()
                 }
                 composable("teacher") {
-                    if (role == "teacher") TeacherScreen(state, vm, onReports = { nav.navigate("reports") })
+                    if (role == "teacher") TeacherScreen(state, vm, onReports = { nav.navigate("reports") },
+                        onExplore = { nav.navigate("explore") })
                     else Restricted()
                 }
                 composable("reports") {
                     if (role == "teacher") ReportScreen(state) else Restricted()
                 }
                 composable("student") {
-                    if (role == "student") StudentScreen(state) { nav.navigate("lesson/$it") }
+                    if (role == "student") StudentScreen(state, onExplore = { nav.navigate("explore") }) { nav.navigate("lesson/$it") }
                     else Restricted()
+                }
+                // API externa (IE 3.1.4): apoyo opcional para estudiante y docente.
+                composable("explore") {
+                    if (role == "student" || role == "teacher") {
+                        val externalVm: ExternalContentViewModel = viewModel()
+                        ExternalExploreScreen(externalVm)
+                    } else Restricted()
                 }
                 composable("lesson/{unitId}") { entry ->
                     if (role == "student") {
