@@ -101,6 +101,8 @@ Requisitos: Android Studio (SDK 36), JDK 17 y Maven (o el Maven incluido en Inte
   Signer #1 certificate DN: CN=ExploraPaz, OU=Informatica, O=DuocUC, L=Santiago, ST=RM, C=CL
   Signer #1 certificate SHA-256 digest: 7444543f2a0b5dc2b6a5cf068c80df06aa70cb6dd63a56af0235a7434a39e842
   ```
-- Evidencia de la firma: salida de `apksigner` incluida arriba (no requiere la contraseña del .jks).
+- Captura del APK firmado y del .jks (salida de `apksigner` y archivos en el repositorio):
+
+  ![APK firmado y .jks](docs/evidencias/apk-firmado.png)
 
 > Esta es una llave **de demostración** para la evaluación. Sus credenciales están en el repositorio porque la pauta lo pide; no debe usarse para publicar una app real.
