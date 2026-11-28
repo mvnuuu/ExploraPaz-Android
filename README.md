@@ -8,10 +8,10 @@ microservicio propio en Spring Boot y consumo de una API externa. **Prototipo ac
 
 | Integrante | Usuario GitHub | Aporte principal |
 |---|---|---|
-| Manuel [COMPLETAR APELLIDO] | `mvnuuu` | Modelos, DataStore, validaciones, navegación, API externa, integración CRUD, pruebas y cobertura, README EP4 |
-| [COMPLETAR NOMBRE] | `devyelo` | Interfaces UTP/Docente/Estudiante, microservicio Spring Boot, cliente Retrofit, pruebas Kotest iniciales, firma JKS y APK |
+| Manuel Rodriguez | `mvnuuu` | Modelos, DataStore, validaciones, navegación, API externa, integración CRUD, pruebas y cobertura, README EP4 |
+| Yerickson Rodriguez | `devyelo` | Interfaces UTP/Docente/Estudiante, microservicio Spring Boot, cliente Retrofit, pruebas Kotest iniciales, firma JKS y APK |
 
-Planificación en Trello: [COMPLETAR ENLACE AL TABLERO] (capturas en `docs/evidencias/`).
+La planificación y el control de versiones se registran en GitHub (ramas, pull requests y commits de cada integrante).
 
 ## 2. Funcionalidades
 
@@ -101,6 +101,6 @@ Requisitos: Android Studio (SDK 36), JDK 17 y Maven (o el Maven incluido en Inte
   Signer #1 certificate DN: CN=ExploraPaz, OU=Informatica, O=DuocUC, L=Santiago, ST=RM, C=CL
   Signer #1 certificate SHA-256 digest: 7444543f2a0b5dc2b6a5cf068c80df06aa70cb6dd63a56af0235a7434a39e842
   ```
-- Captura del APK firmado y del .jks: `docs/evidencias/apk-firmado.png` [AGREGAR CAPTURA].
+- Evidencia de la firma: salida de `apksigner` incluida arriba (no requiere la contraseña del .jks).
 
 > Esta es una llave **de demostración** para la evaluación. Sus credenciales están en el repositorio porque la pauta lo pide; no debe usarse para publicar una app real.
