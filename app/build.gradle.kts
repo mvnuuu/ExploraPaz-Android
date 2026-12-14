@@ -101,7 +101,7 @@ tasks.withType<Test>().configureEach {
 // Reporte de cobertura de la LÓGICA de la app: ./gradlew :app:jacocoLogicReport
 // Se miden ViewModels, repositorios remotos, DTO, validaciones y modelos.
 // Se excluyen pantallas Compose (UI), MainActivity, RetrofitInstance (solo configuración)
-// y MPAZRepository (depende de Context/DataStore de Android; se prueba manualmente en el emulador).
+// y MPAZRepository/SessionRepository (dependen de Context/DataStore de Android; se prueban en el emulador).
 tasks.register<JacocoReport>("jacocoLogicReport") {
     dependsOn("testDebugUnitTest")
     reports {
@@ -114,6 +114,7 @@ tasks.register<JacocoReport>("jacocoLogicReport") {
                 "cl/duoc/mpazpro/viewmodel/**",
                 "cl/duoc/mpazpro/repository/BackendRepository*",
                 "cl/duoc/mpazpro/repository/ExternalContentRepository*",
+                "cl/duoc/mpazpro/repository/AuthRepository*",
                 "cl/duoc/mpazpro/data/model/**",
                 "cl/duoc/mpazpro/data/validation/**",
                 "cl/duoc/mpazpro/model/**"

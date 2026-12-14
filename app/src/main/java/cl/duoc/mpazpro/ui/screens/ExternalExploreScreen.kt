@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cl.duoc.mpazpro.model.UiState
 import cl.duoc.mpazpro.ui.components.Heading
 import cl.duoc.mpazpro.ui.components.Page
 import cl.duoc.mpazpro.viewmodel.ExternalContentViewModel
@@ -27,22 +28,24 @@ fun ExternalExploreScreen(vm: ExternalContentViewModel) {
         }
         OutlinedTextField(value = topic, onValueChange = { topic = it },
             label = { Text("O escribe otro tema") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { vm.loadTopic(topic) }, enabled = !ui.loading, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { vm.loadTopic(topic) }, enabled = ui !is UiState.Cargando, modifier = Modifier.fillMaxWidth()) {
             Text("Buscar")
         }
-        when {
-            ui.loading -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // when sobre la sealed class: cada estado se dibuja distinto.
+        when (val state = ui) {
+            is UiState.Inicial -> Text("Elige un tema para comenzar.")
+            is UiState.Cargando -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(); Text("Consultando Wikipedia...")
             }
-            ui.error.isNotBlank() -> {
-                Text(ui.error, color = MaterialTheme.colorScheme.error)
-                if (ui.lastTopic.isNotBlank()) {
+            is UiState.Error -> {
+                Text(state.mensaje, color = MaterialTheme.colorScheme.error)
+                if (vm.lastTopic.isNotBlank()) {
                     OutlinedButton(onClick = vm::retry, Modifier.fillMaxWidth()) { Text("Reintentar") }
                 }
             }
-            ui.article != null -> Card(Modifier.fillMaxWidth()) {
+            is UiState.Exito -> Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val article = ui.article!!
+                    val article = state.data
                     Text(article.title, style = MaterialTheme.typography.titleLarge)
                     article.description?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
                     Text(article.extract, style = MaterialTheme.typography.bodyLarge)

@@ -3,18 +3,11 @@ package cl.duoc.mpazpro.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.duoc.mpazpro.data.model.ExternalArticleDto
+import cl.duoc.mpazpro.model.UiState
 import cl.duoc.mpazpro.repository.ExternalContentRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-
-/** Estado de la pantalla de API externa: cargando, error o artículo recibido. */
-data class ExternalUiState(
-    val loading: Boolean = false,
-    val article: ExternalArticleDto? = null,
-    val error: String = "",
-    val lastTopic: String = ""
-)
 
 /**
  * ViewModel dedicado exclusivamente a la API externa (IE 3.1.4).
@@ -27,27 +20,29 @@ class ExternalContentViewModel(
     // Temas sugeridos, relacionados con las 4 asignaturas de 2.º básico.
     val suggestedTopics = listOf("Fotosíntesis", "Suma", "Cuento", "Chile")
 
-    private val _ui = MutableStateFlow(ExternalUiState())
+    private val _ui = MutableStateFlow<UiState<ExternalArticleDto>>(UiState.Inicial)
     val ui = _ui.asStateFlow()
+
+    /** Último tema consultado, para el botón "Reintentar". */
+    var lastTopic = ""
+        private set
 
     fun loadTopic(topic: String) {
         if (topic.isBlank()) {
-            _ui.value = _ui.value.copy(error = "Escribe o elige un tema")
+            _ui.value = UiState.Error("Escribe o elige un tema")
             return
         }
-        _ui.value = ExternalUiState(loading = true, lastTopic = topic)
+        lastTopic = topic
+        _ui.value = UiState.Cargando
         viewModelScope.launch {
             repository.fetchEducationalTopic(topic)
-                .onSuccess { _ui.value = ExternalUiState(article = it, lastTopic = topic) }
+                .onSuccess { _ui.value = UiState.Exito(it) }
                 .onFailure {
-                    _ui.value = ExternalUiState(
-                        error = "No se pudo obtener el contenido. Revisa tu conexión a internet.",
-                        lastTopic = topic
-                    )
+                    _ui.value = UiState.Error("No se pudo obtener el contenido. Revisa tu conexión a internet.")
                 }
         }
     }
 
     /** Reintenta el último tema consultado (botón "Reintentar"). */
-    fun retry() = loadTopic(_ui.value.lastTopic)
+    fun retry() = loadTopic(lastTopic)
 }

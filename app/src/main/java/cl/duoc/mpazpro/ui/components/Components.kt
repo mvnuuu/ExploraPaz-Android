@@ -17,7 +17,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import cl.duoc.mpazpro.model.UiState
 import androidx.compose.ui.unit.dp
 import cl.duoc.mpazpro.model.DidacticUnit
 
@@ -56,11 +62,14 @@ fun UnitCard(unit: DidacticUnit, footer: @Composable ColumnScope.() -> Unit = {}
 @Composable
 fun ValidationField(
     value: String, label: String, error: String, onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier, singleLine: Boolean = true
+    modifier: Modifier = Modifier, singleLine: Boolean = true, isPassword: Boolean = false
 ) {
     OutlinedTextField(value = value, onValueChange = onValueChange,
         label = { Text(label) }, modifier = modifier.fillMaxWidth(),
         isError = error.isNotEmpty(), singleLine = singleLine,
+        // Contraseñas: se ocultan con puntos y se abre el teclado de contraseña.
+        visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = if (isPassword) KeyboardOptions(keyboardType = KeyboardType.Password) else KeyboardOptions.Default,
         trailingIcon = {
             Icon(if (error.isNotEmpty() || value.isBlank()) Icons.Outlined.Edit else Icons.Outlined.CheckCircle,
                 contentDescription = if (error.isNotEmpty()) "Revisar campo" else "Entrada")
@@ -92,4 +101,25 @@ fun AnimatedSuccess(visible: Boolean, message: String) {
             Text(message, fontWeight = FontWeight.Medium)
         }
     }
+}
+
+/** Muestra el resultado de enviar un formulario: loader, error animado o éxito animado. */
+@Composable
+fun OperationFeedback(state: UiState<String>) {
+    if (state is UiState.Cargando) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(28.dp)); Text("Conectando con el servidor...")
+        }
+    }
+    AnimatedVisibility(visible = state is UiState.Error) {
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(12.dp))
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(Icons.Outlined.ErrorOutline, contentDescription = "Error", tint = MaterialTheme.colorScheme.error)
+            Text((state as? UiState.Error)?.mensaje.orEmpty(), color = MaterialTheme.colorScheme.onErrorContainer)
+        }
+    }
+    AnimatedSuccess(state is UiState.Exito, (state as? UiState.Exito)?.data.orEmpty())
 }

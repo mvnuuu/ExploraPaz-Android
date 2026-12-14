@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Verde azulado institucional de ExploraPaz (mismo primary del tema Compose). -->
+    <color name="ic_launcher_background">#285A64</color>
+</resources>

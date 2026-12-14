@@ -3,98 +3,119 @@ package cl.duoc.mpazpro.navigation
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import cl.duoc.mpazpro.model.Usuario
 import cl.duoc.mpazpro.ui.components.Page
 import cl.duoc.mpazpro.ui.screens.*
+import cl.duoc.mpazpro.viewmodel.AuthViewModel
 import cl.duoc.mpazpro.viewmodel.ExternalContentViewModel
 import cl.duoc.mpazpro.viewmodel.MPAZViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
+
+/** Rutas que se pueden ver sin iniciar sesión. */
+private val RUTAS_PUBLICAS = setOf("login", "register", "recover")
 
 /** Rutas con NavHost/NavController, siguiendo Guías 10 y 11. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppNavigation(vm: MPAZViewModel) {
+fun AppNavigation(vm: MPAZViewModel, authVm: AuthViewModel) {
     val nav = rememberNavController()
     val state by vm.state.collectAsState()
-    // Prototipo local: control de acceso a vistas, no autenticación institucional.
-    var role by rememberSaveable { mutableStateOf("") }
+    val usuario by authVm.usuario.collectAsState()
+    val sesionRevisada by authVm.sesionRevisada.collectAsState()
     val current by nav.currentBackStackEntryAsState()
-    val onHome = current?.destination?.route == "home"
+    val route = current?.destination?.route.orEmpty()
+    val enInicio = route == "home" || route == "login"
+
+    // Si cambia la sesión, se mueve al usuario: login -> inicio, o cierre de sesión -> login.
+    LaunchedEffect(usuario, sesionRevisada, route) {
+        if (!sesionRevisada || route.isEmpty()) return@LaunchedEffect
+        val publica = route.substringBefore("/") in RUTAS_PUBLICAS
+        if (usuario != null && publica) nav.navigate("home") { popUpTo(0) }
+        if (usuario == null && !publica) nav.navigate("login") { popUpTo(0) }
+    }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("MPAZ PRO 2.º") },
+        TopAppBar(title = { Text("ExploraPaz") },
             navigationIcon = {
-                if (!onHome) TextButton(onClick = { nav.popBackStack() }) { Text("Atrás") }
+                if (!enInicio) TextButton(onClick = { nav.popBackStack() }) { Text("Atrás") }
             }, actions = {
-                if (!onHome) TextButton(onClick = {
-                    role = ""
+                if (usuario != null && route != "home") TextButton(onClick = {
                     nav.navigate("home") { popUpTo("home") { inclusive = true } }
-                }) { Text("Perfiles") }
+                }) { Text("Inicio") }
             })
     }) { padding ->
-        if (!state.loaded) {
+        if (!sesionRevisada || !state.loaded) {
             Box(Modifier.padding(padding)) {
-                Page { CircularProgressIndicator(); Text("Cargando progreso local...") }
+                Page { CircularProgressIndicator(); Text("Cargando...") }
             }
         } else {
-            NavHost(navController = nav, startDestination = "home", modifier = Modifier.padding(padding)) {
-                composable("home") {
-                    HomeScreen(
-                        onUTP = { role = "utp"; nav.navigate("utp") },
-                        onTeacher = { role = "teacher"; nav.navigate("teacher") },
-                        onStudent = { role = "student"; nav.navigate("student") }
-                    )
+            NavHost(navController = nav, startDestination = "login", modifier = Modifier.padding(padding)) {
+                composable("login") {
+                    LoginScreen(authVm, onRegister = { nav.navigate("register") }, onRecover = { nav.navigate("recover") })
                 }
+                composable("register") { RegisterScreen(authVm) }
+                composable("recover") { RecoverScreen(authVm) { nav.popBackStack() } }
+
+                composable("home") {
+                    Protegida(usuario, "home") { u ->
+                        HomeScreen(u,
+                            onPanel = { nav.navigate(u.rutaPanel) },
+                            onProfile = { nav.navigate("profile") },
+                            onLogout = authVm::logout)
+                    }
+                }
+                composable("profile") { Protegida(usuario, "profile") { ProfileScreen(authVm) } }
+                composable("admin") { Protegida(usuario, "admin") { AdminScreen() } }
                 composable("utp") {
-                    if (role == "utp") UTPScreen(state, vm,
-                        onEdit = { nav.navigate("unit_editor/$it") },
-                        onNew = { nav.navigate("unit_editor/new") })
-                    else Restricted()
+                    Protegida(usuario, "utp") {
+                        UTPScreen(state, vm,
+                            onEdit = { nav.navigate("unit_editor/$it") },
+                            onNew = { nav.navigate("unit_editor/new") })
+                    }
                 }
                 composable("unit_editor/{unitId}") {
-                    if (role == "utp") UnitFormScreen(vm) { nav.popBackStack() }
-                    else Restricted()
+                    Protegida(usuario, "unit_editor") { UnitFormScreen(vm) { nav.popBackStack() } }
                 }
                 composable("teacher") {
-                    if (role == "teacher") TeacherScreen(state, vm, onReports = { nav.navigate("reports") },
-                        onExplore = { nav.navigate("explore") })
-                    else Restricted()
+                    Protegida(usuario, "teacher") {
+                        TeacherScreen(state, vm, onReports = { nav.navigate("reports") },
+                            onExplore = { nav.navigate("explore") })
+                    }
                 }
-                composable("reports") {
-                    if (role == "teacher") ReportScreen(state) else Restricted()
-                }
+                composable("reports") { Protegida(usuario, "reports") { ReportScreen(state) } }
                 composable("student") {
-                    if (role == "student") StudentScreen(state, onExplore = { nav.navigate("explore") }) { nav.navigate("lesson/$it") }
-                    else Restricted()
+                    Protegida(usuario, "student") {
+                        StudentScreen(state, onExplore = { nav.navigate("explore") }) { nav.navigate("lesson/$it") }
+                    }
                 }
                 // API externa (IE 3.1.4): apoyo opcional para estudiante y docente.
                 composable("explore") {
-                    if (role == "student" || role == "teacher") {
+                    Protegida(usuario, "explore") {
                         val externalVm: ExternalContentViewModel = viewModel()
                         ExternalExploreScreen(externalVm)
-                    } else Restricted()
+                    }
                 }
                 composable("lesson/{unitId}") { entry ->
-                    if (role == "student") {
+                    Protegida(usuario, "lesson") {
                         val id = entry.arguments?.getString("unitId")?.toIntOrNull() ?: -1
                         LessonScreen(state.units.firstOrNull { it.id == id }, state, vm) { nav.navigate("quiz/$id") }
-                    } else Restricted()
+                    }
                 }
                 composable("quiz/{unitId}") { entry ->
-                    if (role == "student") {
+                    Protegida(usuario, "quiz") {
                         val id = entry.arguments?.getString("unitId")?.toIntOrNull() ?: -1
                         QuizScreen(state.units.firstOrNull { it.id == id }, vm) {
                             nav.navigate("result/$id") { popUpTo("quiz/{unitId}") { inclusive = true } }
                         }
-                    } else Restricted()
+                    }
                 }
                 composable("result/{unitId}") { entry ->
-                    if (role == "student") {
+                    Protegida(usuario, "result") {
                         val id = entry.arguments?.getString("unitId")?.toIntOrNull() ?: -1
                         val unit = state.units.firstOrNull { it.id == id }
                         if (unit == null || state.assignment(id) == null || state.progress(id).lastChoice < 0) {
@@ -102,14 +123,23 @@ fun AppNavigation(vm: MPAZViewModel) {
                         } else ResultScreen(unit, state) {
                             nav.navigate("student") { popUpTo("student") { inclusive = true } }
                         }
-                    } else Restricted()
+                    }
                 }
             }
         }
     }
 }
 
+/**
+ * Control de privilegios: muestra la pantalla solo si el usuario (cualquier subclase) puede acceder.
+ * Aquí se usa el polimorfismo: cada rol responde puedeAcceder() a su manera.
+ */
+@Composable
+private fun Protegida(usuario: Usuario?, ruta: String, contenido: @Composable (Usuario) -> Unit) {
+    if (usuario != null && usuario.puedeAcceder(ruta)) contenido(usuario) else Restricted()
+}
+
 @Composable
 private fun Restricted() {
-    Page { Text("Esta pantalla no está disponible para el perfil seleccionado.") }
+    Page { Text("Esta pantalla no está disponible para tu rol.") }
 }

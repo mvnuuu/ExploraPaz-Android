@@ -12,13 +12,18 @@ object RetrofitInstance {
     // 10.0.2.2 apunta al localhost del equipo anfitrión desde el emulador Android.
     private const val BACKEND_BASE_URL = "http://10.0.2.2:8080/"
 
-    val backendApi: BackendApiService by lazy {
+    // Un solo cliente para el microservicio propio, compartido por sus dos interfaces.
+    private val backendRetrofit: Retrofit by lazy {
         Retrofit.Builder()
             .baseUrl(BACKEND_BASE_URL)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
-            .create(BackendApiService::class.java)
     }
+
+    val backendApi: BackendApiService by lazy { backendRetrofit.create(BackendApiService::class.java) }
+
+    // Usuarios: inicio de sesión, registro, recuperación y perfil.
+    val authApi: AuthApiService by lazy { backendRetrofit.create(AuthApiService::class.java) }
 
     // API pública externa (sin clave): resúmenes de Wikipedia en español.
     private const val EXTERNAL_BASE_URL = "https://es.wikipedia.org/api/rest_v1/"

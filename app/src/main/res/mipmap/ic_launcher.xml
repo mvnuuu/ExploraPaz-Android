@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo propio de ExploraPaz: libro abierto (lectura) con una estrella (logro). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#285A64" android:pathData="M48,0 A48,48 0 1,1 48,96 A48,48 0 1,1 48,0 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M48,36 C40,30 26,28 16,30 L16,74 C26,72 40,74 48,80 Z" />
+    <path android:fillColor="#F9E3B9" android:pathData="M48,36 C56,30 70,28 80,30 L80,74 C70,72 56,74 48,80 Z" />
+    <path android:fillColor="#F2B632" android:pathData="M48,7 L50.35,12.76 L56.56,13.22 L51.8,17.24 L53.29,23.28 L48,20 L42.71,23.28 L44.2,17.24 L39.44,13.22 L45.65,12.76 Z" />
+</vector>

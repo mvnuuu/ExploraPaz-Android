@@ -15,7 +15,8 @@ La planificación y el control de versiones se registran en GitHub (ramas, pull 
 
 ## 2. Funcionalidades
 
-- **Selección de perfil** (UTP, Docente, Estudiante) con pantallas restringidas por rol.
+- **Cuentas de usuario:** inicio de sesión (con "Recordarme"), registro, recuperación de contraseña con pregunta de seguridad y edición de perfil. Cada formulario valida por campo con ícono y mensaje.
+- **4 roles con privilegios distintos:** Administrador, Jefatura UTP, Docente y Estudiante. Cada rol solo puede abrir sus pantallas (el estudiante no ve informes).
 - **UTP:** crear, editar, autorizar, publicar, deshabilitar y eliminar unidades; validación por campo; imagen opcional desde galería o cámara. Editar devuelve la unidad a *Borrador*.
 - **Docente:** ver unidades publicadas, asignar 1 a 5 intentos y fechas de disponibilidad, guardar observaciones y consultar el informe pedagógico.
 - **Estudiante:** ver solo unidades asignadas y publicadas, leer la explicación y el ejemplo, marcar la lectura, responder el desafío y ver el resultado.
@@ -26,12 +27,27 @@ La planificación y el control de versiones se registran en GitHub (ramas, pull 
 
 ```
 UI (Jetpack Compose + Navigation)  →  ViewModel (StateFlow)  →  Repository
-                                                         ├─ BackendRepository  → Retrofit → Spring Boot + H2
+                                                         ├─ AuthRepository     → Retrofit → Spring Boot + H2 (cuentas)
+                                                         ├─ BackendRepository  → Retrofit → Spring Boot + H2 (unidades, avances)
                                                          ├─ ExternalContentRepository → Retrofit → Wikipedia
-                                                         └─ MPAZRepository → DataStore (caché local)
+                                                         ├─ SessionRepository  → DataStore "sesion" (local)
+                                                         └─ MPAZRepository     → DataStore "mpaz_ep2" (caché local)
 ```
 
-La fuente de verdad es el microservicio. Los datos de Wikipedia no se guardan ni se mezclan con las unidades.
+### Almacenamiento local vs. externo
+
+| | Local (DataStore Preferences en el teléfono) | Externo (H2 del microservicio Spring Boot) |
+|---|---|---|
+| Qué guarda | Sesión iniciada y opción "Recordarme" (`SessionRepository`); copia de las unidades para seguir viendo la app si se corta la red (`MPAZRepository`) | Cuentas de usuario (con contraseña en hash), unidades, asignaciones, intentos y observaciones |
+| Por qué | Son datos de *este dispositivo*: no tiene sentido compartirlos y deben estar disponibles al abrir la app | Son datos *compartidos* entre roles: lo que publica UTP lo ve el docente y lo responde el estudiante |
+| Fuente de verdad | No: es caché o preferencia | **Sí**: al abrir la app y tras cada operación se vuelve a leer del servidor |
+
+La contraseña nunca se guarda en el teléfono. Los datos de Wikipedia no se guardan ni se mezclan con las unidades.
+
+### Programación orientada a objetos
+- `model/Usuario.kt`: clase **abstracta** `Usuario` con 4 subclases (`UsuarioUTP`, `Docente`, `Estudiante`, `Administrador`). Cada una **sobrescribe** su panel, descripción, saludo y rutas permitidas. La navegación solo llama `usuario.puedeAcceder(ruta)` (**polimorfismo**) para aplicar los privilegios.
+- `model/UiState.kt`: `sealed class` (Inicial, Cargando, Éxito, Error) que las pantallas recorren con `when`.
+- Manejo de excepciones: `AuthViewModel.mensajeDeError` distingue `HttpException` (401, 404, 409…) de `IOException` (sin conexión) y muestra un mensaje claro en la interfaz.
 
 ## 4. Endpoints utilizados
 
@@ -50,6 +66,12 @@ La fuente de verdad es el microservicio. Los datos de Wikipedia no se guardan ni
 | POST | `/api/progress/{unitId}/read` | Marcar lectura |
 | POST | `/api/progress/{unitId}/attempt` | Registrar respuesta. **El servidor calcula si es correcta** y responde 409 si se superó el máximo de intentos |
 | GET / PUT | `/api/notes` · `/api/notes/{unitId}` | Observaciones del docente |
+| POST | `/api/auth/login` | Iniciar sesión (401 si los datos no coinciden) |
+| POST | `/api/auth/register` | Crear cuenta (409 si el correo ya existe) |
+| POST | `/api/auth/recover` | Recuperar contraseña con la pregunta de seguridad |
+| PUT | `/api/users/{id}` | Editar perfil |
+
+El detalle de los endpoints de usuarios y las cuentas de demostración está en [`docs/CONTRATO_USUARIOS.md`](docs/CONTRATO_USUARIOS.md).
 
 Consola H2: `http://localhost:8080/h2-console` (JDBC `jdbc:h2:file:./data/explorapazdb`, usuario `sa`).
 
@@ -83,12 +105,12 @@ Requisitos: Android Studio (SDK 36), JDK 17 y Maven (o el Maven incluido en Inte
 | App (ViewModel, Repository, DTO, validaciones) | Kotest + JUnit 5 + MockK + coroutines-test | `./gradlew :app:jacocoLogicReport` |
 | Backend (endpoints) | JUnit 5 + MockMvc, H2 en memoria | `cd backend && mvn test` |
 
-- App: **33 pruebas, 0 fallas**. Backend: **6 pruebas, 0 fallas**.
-- Cobertura JaCoCo de la lógica de la app: **96.7 % de líneas · 83.8 % de instrucciones**.
+- App: **52 pruebas, 0 fallas**. Backend: **6 pruebas, 0 fallas**.
+- Cobertura JaCoCo de la lógica de la app: **97.2 % de líneas · 86.6 % de instrucciones**.
   Reporte: `app/build/reports/jacoco/jacocoLogicReport/html/index.html`.
-- El reporte mide `viewmodel`, `BackendRepository`, `ExternalContentRepository`, `data/model`, `data/validation` y `model`.
-  Quedan fuera las pantallas Compose (UI), `MainActivity`, `RetrofitInstance` (solo configuración) y `MPAZRepository`
-  (depende de `Context`/DataStore de Android y se prueba de forma manual en el emulador).
+- El reporte mide `viewmodel`, `AuthRepository`, `BackendRepository`, `ExternalContentRepository`, `data/model`, `data/validation` y `model`.
+  Quedan fuera las pantallas Compose (UI), `MainActivity`, `RetrofitInstance` (solo configuración), `MPAZRepository` y `SessionRepository`
+  (dependen de `Context`/DataStore de Android y se prueban de forma manual en el emulador).
 
 ## 7. APK firmado y llave (.jks)
 

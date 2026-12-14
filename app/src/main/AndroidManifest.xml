@@ -5,7 +5,9 @@
 
     <application
         android:allowBackup="false"
-        android:label="MPAZ PRO 2º"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="ExploraPaz"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true">
