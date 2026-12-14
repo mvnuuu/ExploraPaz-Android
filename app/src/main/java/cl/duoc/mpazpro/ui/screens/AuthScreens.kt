@@ -2,6 +2,8 @@ package cl.duoc.mpazpro.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,8 +34,11 @@ fun LoginScreen(vm: AuthViewModel, onRegister: () -> Unit, onRecover: () -> Unit
         Heading("ExploraPaz", "Apoyo didáctico para 2.º básico · inicia sesión con tu cuenta")
         ValidationField(f.email, "Correo", e.email, { vm.updateLogin(f.copy(email = it)) })
         ValidationField(f.password, "Contraseña", e.password, { vm.updateLogin(f.copy(password = it)) }, isPassword = true)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = f.recordar, onCheckedChange = { vm.updateLogin(f.copy(recordar = it)) })
+        Row(
+            Modifier.fillMaxWidth().toggleable(value = f.recordar, onValueChange = { vm.updateLogin(f.copy(recordar = it)) }),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(checked = f.recordar, onCheckedChange = null)
             Text("Recordarme en este dispositivo")
         }
         Button(onClick = vm::login, enabled = operacion !is UiState.Cargando, modifier = Modifier.fillMaxWidth()) {
@@ -62,8 +67,12 @@ fun RegisterScreen(vm: AuthViewModel) {
         Text("Rol", style = MaterialTheme.typography.titleMedium)
         // El Administrador no aparece: esas cuentas las crea otro administrador.
         listOf(Rol.ESTUDIANTE, Rol.DOCENTE, Rol.UTP).forEach { rol ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = f.rol == rol, onClick = { vm.updateRegister(f.copy(rol = rol)) })
+            // Toda la fila es seleccionable (más fácil de tocar), no solo el círculo.
+            Row(
+                Modifier.fillMaxWidth().selectable(selected = f.rol == rol, onClick = { vm.updateRegister(f.copy(rol = rol)) }),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = f.rol == rol, onClick = null)
                 Text(rol.label)
             }
         }

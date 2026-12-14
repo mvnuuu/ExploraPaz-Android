@@ -69,4 +69,13 @@ object AuthValidator {
         password = if (form.nuevaPassword.isEmpty()) "" else password(form.nuevaPassword),
         confirmacion = confirmacion(form.nuevaPassword, form.confirmacion)
     )
+
+    /** Administrador: al crear, contraseña y respuesta son obligatorias; al editar, la contraseña es opcional. */
+    fun validateAdminUser(form: AdminUserForm) = AuthErrors(
+        nombre = nombre(form.nombre),
+        email = email(form.email),
+        password = if (form.id != null && form.password.isEmpty()) "" else password(form.password),
+        rol = if (form.rol == null) "Selecciona un rol" else "",
+        respuesta = if (form.id != null) "" else respuesta(form.respuesta)
+    )
 }

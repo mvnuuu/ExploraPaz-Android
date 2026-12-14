@@ -1,7 +1,7 @@
-# Contrato del microservicio de usuarios (tarea de Yerickson)
+# Contrato del microservicio de usuarios
 
-La app ya consume estos endpoints (`AuthApiService.kt`). El backend debe respetar **exactamente**
-estos nombres de campo y códigos HTTP, porque `AuthViewModel.mensajeDeError` muestra un mensaje según el código.
+La app (`AuthApiService.kt`) y el backend (`AuthController`, `UserController`, `UserService`) comparten
+estos nombres de campo y códigos HTTP; `AuthViewModel.mensajeDeError` muestra un mensaje según el código.
 
 ## Entidad `UserEntity` (tabla `users`, H2)
 
@@ -26,11 +26,11 @@ Nunca debe incluir los hash.
 | POST | `/api/auth/recover` | `{"email","respuestaSeguridad","nuevaPassword"}` | 200 + UserDto | **404** si no existe el correo · **401** si la respuesta no coincide |
 | PUT | `/api/users/{id}` | `{"nombre","email","password"}` (`password` vacío = no se cambia) | 200 + UserDto | **404** si no existe · **409** si el correo nuevo ya es de otra cuenta |
 
-## Para la tarea 4 (Administrador, CRUD de usuarios)
-`GET /api/users`, `POST /api/users`, `PUT /api/users/{id}` (incluye cambiar el `rol`) y `DELETE /api/users/{id}`.
-La pantalla `AdminScreen` (en `HomeScreen.kt`) ya está enrutada y protegida por rol: falta llenarla.
+## CRUD del Administrador
+`GET /api/users`, `POST /api/users` (permite cualquier rol), `PUT /api/users/{id}` (con `rol` opcional) y
+`DELETE /api/users/{id}` (204, o 404 si no existe). Pantalla: `AdminScreen` en `HomeScreen.kt`.
 
-## Usuarios de demostración (sembrar en `DataSeeder`, datos ficticios)
+## Usuarios de demostración (`DataSeeder`, datos ficticios)
 
 | Rol | Correo | Contraseña | Respuesta de seguridad |
 |---|---|---|---|

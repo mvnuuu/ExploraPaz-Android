@@ -32,4 +32,20 @@ class AuthRepository(
         runCatching {
             api.updateProfile(id, UpdateProfileRequest(nombre.trim(), email.trim(), password)).toDomain()
         }
+
+    // ---- CRUD del Administrador ----
+    suspend fun listUsers(): Result<List<Usuario>> = runCatching { api.listUsers().map { it.toDomain() } }
+
+    suspend fun createUser(nombre: String, email: String, password: String, rol: Rol, respuesta: String): Result<Usuario> =
+        runCatching {
+            api.createUser(RegisterRequest(nombre.trim(), email.trim(), password, rol.name, respuesta.trim().lowercase()))
+                .toDomain()
+        }
+
+    suspend fun updateUser(id: Int, nombre: String, email: String, password: String, rol: Rol): Result<Usuario> =
+        runCatching {
+            api.updateProfile(id, UpdateProfileRequest(nombre.trim(), email.trim(), password, rol.name)).toDomain()
+        }
+
+    suspend fun deleteUser(id: Int): Result<Unit> = runCatching { api.deleteUser(id) }
 }

@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Permiso requerido para consumir microservicios Spring Boot y API externa vía Retrofit (Guía 14) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Permiso peligroso: se pide en tiempo de ejecución antes de abrir la cámara (UTPScreens.kt) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:allowBackup="false"

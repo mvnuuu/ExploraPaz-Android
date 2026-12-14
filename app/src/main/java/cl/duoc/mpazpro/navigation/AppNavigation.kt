@@ -1,5 +1,9 @@
 package cl.duoc.mpazpro.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,6 +16,7 @@ import androidx.navigation.compose.rememberNavController
 import cl.duoc.mpazpro.model.Usuario
 import cl.duoc.mpazpro.ui.components.Page
 import cl.duoc.mpazpro.ui.screens.*
+import cl.duoc.mpazpro.viewmodel.AdminViewModel
 import cl.duoc.mpazpro.viewmodel.AuthViewModel
 import cl.duoc.mpazpro.viewmodel.ExternalContentViewModel
 import cl.duoc.mpazpro.viewmodel.MPAZViewModel
@@ -54,7 +59,13 @@ fun AppNavigation(vm: MPAZViewModel, authVm: AuthViewModel) {
                 Page { CircularProgressIndicator(); Text("Cargando...") }
             }
         } else {
-            NavHost(navController = nav, startDestination = "login", modifier = Modifier.padding(padding)) {
+            // Transiciones: la pantalla nueva entra deslizándose desde la derecha y al volver sale hacia la derecha.
+            NavHost(navController = nav, startDestination = "login", modifier = Modifier.padding(padding),
+                enterTransition = { slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(300)) + fadeIn() },
+                exitTransition = { fadeOut(tween(200)) },
+                popEnterTransition = { fadeIn(tween(200)) },
+                popExitTransition = { slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(300)) + fadeOut() }
+            ) {
                 composable("login") {
                     LoginScreen(authVm, onRegister = { nav.navigate("register") }, onRecover = { nav.navigate("recover") })
                 }
@@ -70,7 +81,12 @@ fun AppNavigation(vm: MPAZViewModel, authVm: AuthViewModel) {
                     }
                 }
                 composable("profile") { Protegida(usuario, "profile") { ProfileScreen(authVm) } }
-                composable("admin") { Protegida(usuario, "admin") { AdminScreen() } }
+                composable("admin") {
+                    Protegida(usuario, "admin") { u ->
+                        val adminVm: AdminViewModel = viewModel()
+                        AdminScreen(adminVm, u.id)
+                    }
+                }
                 composable("utp") {
                     Protegida(usuario, "utp") {
                         UTPScreen(state, vm,

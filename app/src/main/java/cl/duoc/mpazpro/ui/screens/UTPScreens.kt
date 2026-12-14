@@ -1,5 +1,7 @@
 package cl.duoc.mpazpro.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import cl.duoc.mpazpro.model.*
 import cl.duoc.mpazpro.ui.components.*
@@ -109,19 +112,34 @@ private fun NativeMediaPicker(vm: MPAZViewModel) {
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) vm.setImage(uri)
     }
+    var permisoDenegado by remember { mutableStateOf(false) }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         if (saved) cameraUri?.let(vm::setImage)
+    }
+    fun abrirCamara() {
+        val tmp = File.createTempFile("mpaz_foto_", ".jpg", context.cacheDir)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", tmp)
+        cameraUri = uri
+        cameraLauncher.launch(uri)
+    }
+    // Permiso de cámara en tiempo de ejecución: si lo acepta se abre la cámara; si no, se explica.
+    val permisoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
+        permisoDenegado = !concedido
+        if (concedido) abrirCamara()
     }
     OutlinedButton(onClick = { galleryLauncher.launch("image/*") }, Modifier.fillMaxWidth()) {
         Text("Seleccionar desde galería")
     }
     OutlinedButton(onClick = {
-        val tmp = File.createTempFile("mpaz_foto_", ".jpg", context.cacheDir)
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", tmp)
-        cameraUri = uri
-        cameraLauncher.launch(uri)
+        val yaConcedido = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        if (yaConcedido) abrirCamara() else permisoLauncher.launch(Manifest.permission.CAMERA)
     }, Modifier.fillMaxWidth()) {
         Text("Fotografiar material didáctico")
+    }
+    if (permisoDenegado) {
+        Text("Sin permiso de cámara no se puede tomar la foto. Puedes usar la galería o activarlo en Ajustes.",
+            color = MaterialTheme.colorScheme.error)
     }
     Text("Los recursos cámara y galería son opcionales y están disponibles solo en el perfil UTP.",
         style = MaterialTheme.typography.bodySmall)

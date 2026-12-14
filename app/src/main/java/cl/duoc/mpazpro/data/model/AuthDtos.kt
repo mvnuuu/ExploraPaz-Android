@@ -30,5 +30,5 @@ data class RegisterRequest(
 
 data class RecoverRequest(val email: String, val respuestaSeguridad: String, val nuevaPassword: String)
 
-/** password vacío = no se cambia la contraseña. */
-data class UpdateProfileRequest(val nombre: String, val email: String, val password: String = "")
+/** password vacío = no se cambia la contraseña. rol null = no se cambia (solo lo envía el Administrador). */
+data class UpdateProfileRequest(val nombre: String, val email: String, val password: String = "", val rol: String? = null)

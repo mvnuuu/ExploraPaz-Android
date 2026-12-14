@@ -8,7 +8,7 @@ microservicio propio en Spring Boot y consumo de una API externa. **Prototipo ac
 
 | Integrante | Usuario GitHub | Aporte principal |
 |---|---|---|
-| Manuel Rodriguez | `mvnuuu` | Modelos, DataStore, validaciones, navegación, API externa, integración CRUD, pruebas y cobertura, README EP4 |
+| Manuel Rodriguez | `mvnuuu` | Modelos, DataStore, validaciones, navegación, API externa, integración CRUD, pruebas y cobertura, README. EFT: cuentas y roles (POO), microservicio de usuarios, panel Administrador, permiso de cámara, transiciones e identidad visual |
 | Yerickson Rodriguez | `devyelo` | Interfaces UTP/Docente/Estudiante, microservicio Spring Boot, cliente Retrofit, pruebas Kotest iniciales, firma JKS y APK |
 
 La planificación y el control de versiones se registran en GitHub (ramas, pull requests y commits de cada integrante).
@@ -17,7 +17,8 @@ La planificación y el control de versiones se registran en GitHub (ramas, pull 
 
 - **Cuentas de usuario:** inicio de sesión (con "Recordarme"), registro, recuperación de contraseña con pregunta de seguridad y edición de perfil. Cada formulario valida por campo con ícono y mensaje.
 - **4 roles con privilegios distintos:** Administrador, Jefatura UTP, Docente y Estudiante. Cada rol solo puede abrir sus pantallas (el estudiante no ve informes).
-- **UTP:** crear, editar, autorizar, publicar, deshabilitar y eliminar unidades; validación por campo; imagen opcional desde galería o cámara. Editar devuelve la unidad a *Borrador*.
+- **Administrador:** lista, crea, edita (incluido el rol) y elimina cuentas, con confirmación antes de borrar.
+- **UTP:** crear, editar, autorizar, publicar, deshabilitar y eliminar unidades; validación por campo; imagen opcional desde galería o cámara (el permiso `CAMERA` se pide en tiempo de ejecución con `RequestPermission`; si se niega, se explica y se ofrece la galería). Editar devuelve la unidad a *Borrador*.
 - **Docente:** ver unidades publicadas, asignar 1 a 5 intentos y fechas de disponibilidad, guardar observaciones y consultar el informe pedagógico.
 - **Estudiante:** ver solo unidades asignadas y publicadas, leer la explicación y el ejemplo, marcar la lectura, responder el desafío y ver el resultado.
 - **API externa:** pantalla *Explorar más* (estudiante y docente) con resúmenes de Wikipedia, que muestra estados de carga, error y reintento.
@@ -47,7 +48,10 @@ La contraseña nunca se guarda en el teléfono. Los datos de Wikipedia no se gua
 ### Programación orientada a objetos
 - `model/Usuario.kt`: clase **abstracta** `Usuario` con 4 subclases (`UsuarioUTP`, `Docente`, `Estudiante`, `Administrador`). Cada una **sobrescribe** su panel, descripción, saludo y rutas permitidas. La navegación solo llama `usuario.puedeAcceder(ruta)` (**polimorfismo**) para aplicar los privilegios.
 - `model/UiState.kt`: `sealed class` (Inicial, Cargando, Éxito, Error) que las pantallas recorren con `when`.
-- Manejo de excepciones: `AuthViewModel.mensajeDeError` distingue `HttpException` (401, 404, 409…) de `IOException` (sin conexión) y muestra un mensaje claro en la interfaz.
+- Manejo de excepciones en la app: `AuthViewModel.mensajeDeError` distingue `HttpException` (401, 404, 409…) de `IOException` (sin conexión) y muestra un mensaje claro en la interfaz.
+- Manejo de excepciones en el backend: excepciones propias (`RecursoNoEncontradoException` 404, `CredencialesInvalidasException` 401, `CorreoDuplicadoException` 409, `DatosInvalidosException` 400) que `GlobalExceptionHandler` (`@RestControllerAdvice`) convierte en JSON `{"error": "..."}`.
+- Contraseñas y respuestas de seguridad se guardan en H2 solo como hash SHA-256 (`UserService.hash`).
+- Animaciones: transiciones de deslizamiento entre pantallas (`NavHost`), mensajes de error/éxito con `AnimatedVisibility`.
 
 ## 4. Endpoints utilizados
 
@@ -69,7 +73,9 @@ La contraseña nunca se guarda en el teléfono. Los datos de Wikipedia no se gua
 | POST | `/api/auth/login` | Iniciar sesión (401 si los datos no coinciden) |
 | POST | `/api/auth/register` | Crear cuenta (409 si el correo ya existe) |
 | POST | `/api/auth/recover` | Recuperar contraseña con la pregunta de seguridad |
-| PUT | `/api/users/{id}` | Editar perfil |
+| GET / POST | `/api/users` | Administrador: listar y crear cuentas (cualquier rol) |
+| PUT | `/api/users/{id}` | Editar perfil o, como Administrador, cambiar datos y rol (404 / 409) |
+| DELETE | `/api/users/{id}` | Administrador: eliminar cuenta (404 si no existe) |
 
 El detalle de los endpoints de usuarios y las cuentas de demostración está en [`docs/CONTRATO_USUARIOS.md`](docs/CONTRATO_USUARIOS.md).
 
@@ -96,7 +102,15 @@ Requisitos: Android Studio (SDK 36), JDK 17 y Maven (o el Maven incluido en Inte
 2. **App:** abrir la carpeta raíz en Android Studio y ejecutar `app` en un **emulador**.
    La app usa `http://10.0.2.2:8080/`, que desde el emulador apunta al localhost del PC.
    En un teléfono físico, cambiar `BACKEND_BASE_URL` en `RetrofitInstance.kt` por la IP local del PC (por ejemplo `http://192.168.1.10:8080/`) y usar la misma red Wi-Fi.
-3. **Flujo de prueba:** UTP autoriza y publica → Docente asigna intentos → Estudiante lee y responde → Docente revisa el informe → *Explorar más* (Wikipedia).
+3. **Cuentas de demostración** (datos ficticios, se crean al iniciar el backend; respuesta de seguridad `toby`):
+
+   | Rol | Correo | Contraseña |
+   |---|---|---|
+   | Administrador | admin@explorapaz.cl | Admin2026 |
+   | Jefatura UTP | utp@explorapaz.cl | Utp2026x |
+   | Docente | doc001@explorapaz.cl | Docente2026 |
+   | Estudiante | est001@explorapaz.cl | Estudiante2026 |
+4. **Flujo de prueba:** UTP autoriza y publica → Docente asigna intentos → Estudiante lee y responde → Docente revisa el informe → *Explorar más* (Wikipedia).
 
 ## 6. Pruebas unitarias y cobertura
 
@@ -105,8 +119,8 @@ Requisitos: Android Studio (SDK 36), JDK 17 y Maven (o el Maven incluido en Inte
 | App (ViewModel, Repository, DTO, validaciones) | Kotest + JUnit 5 + MockK + coroutines-test | `./gradlew :app:jacocoLogicReport` |
 | Backend (endpoints) | JUnit 5 + MockMvc, H2 en memoria | `cd backend && mvn test` |
 
-- App: **52 pruebas, 0 fallas**. Backend: **6 pruebas, 0 fallas**.
-- Cobertura JaCoCo de la lógica de la app: **97.2 % de líneas · 86.6 % de instrucciones**.
+- App: **58 pruebas, 0 fallas**. Backend: **11 pruebas, 0 fallas** (unidades y usuarios).
+- Cobertura JaCoCo de la lógica de la app: **97.5 % de líneas · 87.3 % de instrucciones**.
   Reporte: `app/build/reports/jacoco/jacocoLogicReport/html/index.html`.
 - El reporte mide `viewmodel`, `AuthRepository`, `BackendRepository`, `ExternalContentRepository`, `data/model`, `data/validation` y `model`.
   Quedan fuera las pantallas Compose (UI), `MainActivity`, `RetrofitInstance` (solo configuración), `MPAZRepository` y `SessionRepository`

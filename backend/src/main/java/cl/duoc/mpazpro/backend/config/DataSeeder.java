@@ -1,7 +1,10 @@
 package cl.duoc.mpazpro.backend.config;
 
 import cl.duoc.mpazpro.backend.model.DidacticUnitEntity;
+import cl.duoc.mpazpro.backend.dto.UserDtos.RegisterRequest;
 import cl.duoc.mpazpro.backend.repository.DidacticUnitRepository;
+import cl.duoc.mpazpro.backend.repository.UserRepository;
+import cl.duoc.mpazpro.backend.service.UserService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -41,6 +44,19 @@ public class DataSeeder {
                                 "¿Dónde podemos pedir libros prestados?",
                                 List.of("Biblioteca", "Semáforo", "Estacionamiento", "Paradero"), 0, "", "BORRADOR")
                 ));
+            }
+        };
+    }
+
+    /** Cuentas de demostración (datos ficticios), una por rol. Ver docs/CONTRATO_USUARIOS.md. */
+    @Bean
+    CommandLineRunner seedUsers(UserRepository repository, UserService service) {
+        return args -> {
+            if (repository.count() == 0) {
+                service.crear(new RegisterRequest("Admin Demo", "admin@explorapaz.cl", "Admin2026", "ADMINISTRADOR", "toby"));
+                service.crear(new RegisterRequest("Jefatura Demo", "utp@explorapaz.cl", "Utp2026x", "UTP", "toby"));
+                service.crear(new RegisterRequest("Docente Demo", "doc001@explorapaz.cl", "Docente2026", "DOCENTE", "toby"));
+                service.crear(new RegisterRequest("Estudiante Demo", "est001@explorapaz.cl", "Estudiante2026", "ESTUDIANTE", "toby"));
             }
         };
     }

@@ -38,3 +38,13 @@ data class AuthErrors(
 ) {
     val isValid get() = listOf(nombre, email, password, confirmacion, rol, respuesta).all { it.isEmpty() }
 }
+
+/** Formulario del Administrador. id null = cuenta nueva (contraseña y respuesta obligatorias). */
+data class AdminUserForm(
+    val id: Int? = null,
+    val nombre: String = "",
+    val email: String = "",
+    val password: String = "",
+    val rol: Rol? = null,
+    val respuesta: String = ""
+)
